@@ -1,0 +1,184 @@
+{
+  "companies": [
+    {
+      "name": "Anthropic",
+      "job_site_url": "https://boards.greenhouse.io/anthropic",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "OpenAI",
+      "job_site_url": "https://boards.greenhouse.io/openai",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Scale AI",
+      "job_site_url": "https://boards.greenhouse.io/scaleai",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Cohere",
+      "job_site_url": "https://jobs.lever.co/cohere",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Weights & Biases",
+      "job_site_url": "https://boards.greenhouse.io/wandb",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Databricks",
+      "job_site_url": "https://boards.greenhouse.io/databricks",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Anyscale",
+      "job_site_url": "https://jobs.lever.co/anyscale",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Groq",
+      "job_site_url": "https://boards.greenhouse.io/groq",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Perplexity AI",
+      "job_site_url": "https://boards.greenhouse.io/perplexityai",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Together AI",
+      "job_site_url": "https://boards.greenhouse.io/togetherai",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "ElevenLabs",
+      "job_site_url": "https://boards.greenhouse.io/elevenlabs",
+      "location_hint": "bay_area",
+      "category": "ai"
+    },
+    {
+      "name": "Allen Institute for AI",
+      "job_site_url": "https://boards.greenhouse.io/thealleninstitute",
+      "location_hint": "seattle",
+      "category": "ai"
+    },
+    {
+      "name": "Stripe",
+      "job_site_url": "https://boards.greenhouse.io/stripe",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "Coinbase",
+      "job_site_url": "https://boards.greenhouse.io/coinbase",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "Robinhood",
+      "job_site_url": "https://boards.greenhouse.io/robinhood",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "Remitly",
+      "job_site_url": "https://boards.greenhouse.io/remitly",
+      "location_hint": "seattle",
+      "category": "fintech"
+    },
+    {
+      "name": "Upstart",
+      "job_site_url": "https://boards.greenhouse.io/upstart",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "Ripple",
+      "job_site_url": "https://boards.greenhouse.io/ripple",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "SoFi",
+      "job_site_url": "https://boards.greenhouse.io/sofi",
+      "location_hint": "bay_area",
+      "category": "fintech"
+    },
+    {
+      "name": "Apple",
+      "job_site_url": "https://jobs.apple.com/en-us/search",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Meta",
+      "job_site_url": "https://www.metacareers.com/jobs",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Google",
+      "job_site_url": "https://careers.google.com/jobs/results",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "NVIDIA",
+      "job_site_url": "https://boards.greenhouse.io/nvidia",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Netflix",
+      "job_site_url": "https://boards.greenhouse.io/netflix",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Coupang",
+      "job_site_url": "https://boards.greenhouse.io/coupang",
+      "location_hint": "seattle",
+      "category": "other"
+    },
+    {
+      "name": "Rippling",
+      "job_site_url": "https://boards.greenhouse.io/rippling",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Snowflake",
+      "job_site_url": "https://boards.greenhouse.io/snowflake",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Instacart",
+      "job_site_url": "https://boards.greenhouse.io/instacart",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "Figma",
+      "job_site_url": "https://boards.greenhouse.io/figma",
+      "location_hint": "bay_area",
+      "category": "other"
+    },
+    {
+      "name": "DoorDash",
+      "job_site_url": "https://boards.greenhouse.io/doordash",
+      "location_hint": "bay_area",
+      "category": "other"
+    }
+  ]
+}

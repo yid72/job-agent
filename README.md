@@ -1,0 +1,51 @@
+# Job Agent
+
+Searches job boards at a list of target companies, filters by location (Bay Area / Seattle / Remote), and ranks results against your resume using embeddings plus Claude reranking.
+
+| Folder               | What it is                                    | Details               |
+| -------------------- | --------------------------------------------- | --------------------- |
+| [`backend/`](backend) | FastAPI server, SQLite storage (`jobs.db`)    | `backend/README.md`   |
+| [`ui/`](ui)           | React + TypeScript + Vite frontend            | `ui/README.md`        |
+
+## Prerequisites
+
+- Python 3 (for the backend)
+- Node.js 20.19+ or 22.12+ (for the UI)
+- An Anthropic API key
+
+## First-time setup
+
+```bash
+# Backend
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+echo "ANTHROPIC_API_KEY=your_key_here" > .env
+# Put your resume (.pdf, .docx or .txt) in backend/resumes/
+
+# UI
+cd ../ui
+npm install
+```
+
+## Run
+
+Use two terminals.
+
+**Terminal 1: backend** (http://localhost:8000, API docs at http://localhost:8000/docs)
+
+```bash
+cd backend
+source .venv/bin/activate
+uvicorn app.main:app --reload
+```
+
+**Terminal 2: UI** (http://localhost:5173)
+
+```bash
+cd ui
+npm run dev
+```
+
+Open http://localhost:5173. The UI calls `/api/*`, which the Vite dev server forwards to the backend at `http://localhost:8000`. If the backend runs elsewhere, start the UI with `BACKEND_URL=http://host:port npm run dev`.

@@ -1,0 +1,13 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+
+# Secrets
+.env
+.env.*
+
+# Backend local data
+backend/jobs.db
+backend/memory/

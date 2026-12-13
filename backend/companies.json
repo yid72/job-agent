@@ -1,0 +1,122 @@
+{
+  "anthropic": {
+    "url": "https://boards.greenhouse.io/anthropic",
+    "category": "ai"
+  },
+  "openai": {
+    "url": "https://boards.greenhouse.io/openai",
+    "category": "ai"
+  },
+  "scale ai": {
+    "url": "https://boards.greenhouse.io/scaleai",
+    "category": "ai"
+  },
+  "cohere": {
+    "url": "https://jobs.lever.co/cohere",
+    "category": "ai"
+  },
+  "weights & biases": {
+    "url": "https://boards.greenhouse.io/wandb",
+    "category": "ai"
+  },
+  "databricks": {
+    "url": "https://boards.greenhouse.io/databricks",
+    "category": "ai"
+  },
+  "anyscale": {
+    "url": "https://jobs.lever.co/anyscale",
+    "category": "ai"
+  },
+  "groq": {
+    "url": "https://boards.greenhouse.io/groq",
+    "category": "ai"
+  },
+  "perplexity ai": {
+    "url": "https://boards.greenhouse.io/perplexityai",
+    "category": "ai"
+  },
+  "together ai": {
+    "url": "https://boards.greenhouse.io/togetherai",
+    "category": "ai"
+  },
+  "elevenlabs": {
+    "url": "https://boards.greenhouse.io/elevenlabs",
+    "category": "ai"
+  },
+  "allen institute for ai": {
+    "url": "https://boards.greenhouse.io/thealleninstitute",
+    "category": "ai"
+  },
+  "stripe": {
+    "url": "https://boards.greenhouse.io/stripe",
+    "category": "fintech"
+  },
+  "coinbase": {
+    "url": "https://boards.greenhouse.io/coinbase",
+    "category": "fintech"
+  },
+  "robinhood": {
+    "url": "https://boards.greenhouse.io/robinhood",
+    "category": "fintech"
+  },
+  "remitly": {
+    "url": "https://boards.greenhouse.io/remitly",
+    "category": "fintech"
+  },
+  "upstart": {
+    "url": "https://boards.greenhouse.io/upstart",
+    "category": "fintech"
+  },
+  "ripple": {
+    "url": "https://boards.greenhouse.io/ripple",
+    "category": "fintech"
+  },
+  "sofi": {
+    "url": "https://boards.greenhouse.io/sofi",
+    "category": "fintech"
+  },
+  "apple": {
+    "url": "https://jobs.apple.com/en-us/search",
+    "category": "other"
+  },
+  "meta": {
+    "url": "https://www.metacareers.com/jobs",
+    "category": "other"
+  },
+  "google": {
+    "url": "https://careers.google.com/jobs/results",
+    "category": "other"
+  },
+  "nvidia": {
+    "url": "https://boards.greenhouse.io/nvidia",
+    "category": "other"
+  },
+  "netflix": {
+    "url": "https://boards.greenhouse.io/netflix",
+    "category": "other"
+  },
+  "coupang": {
+    "url": "https://boards.greenhouse.io/coupang",
+    "category": "other"
+  },
+  "rippling": {
+    "url": "https://boards.greenhouse.io/rippling",
+    "category": "other"
+  },
+  "snowflake": {
+    "url": "https://boards.greenhouse.io/snowflake",
+    "category": "other"
+  },
+  "instacart": {
+    "url": "https://boards.greenhouse.io/instacart",
+    "category": "other"
+  },
+  "figma": {
+    "url": "https://boards.greenhouse.io/figma",
+    "category": "other"
+  },
+  "doordash": {
+    "url": "https://boards.greenhouse.io/doordash",
+    "category": "other"
+  }
+}

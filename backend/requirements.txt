@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+anthropic
+sentence-transformers
+pypdf
+python-docx
+httpx
+beautifulsoup4
+numpy
+python-dotenv
