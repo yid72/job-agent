@@ -8,7 +8,7 @@ from app.schemas import MatchResult
 VALID_STATUSES = {"new", "seen", "applied", "dismissed"}
 
 
-def _job_id(url: str) -> str:
+def job_id(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()[:16]
 
 
@@ -43,16 +43,16 @@ class JobStore:
             """)
 
     def upsert(self, company: str, result: MatchResult) -> None:
-        job_id = _job_id(result.job.url)
+        jid = job_id(result.job.url)
         with self._conn() as conn:
             existing = conn.execute(
-                "SELECT status, found_at FROM jobs WHERE id = ?", (job_id,)
+                "SELECT status, found_at FROM jobs WHERE id = ?", (jid,)
             ).fetchone()
             if existing:
                 # Refresh score/reason but preserve user-set status and original found_at
                 conn.execute(
                     "UPDATE jobs SET similarity = ?, reason = ? WHERE id = ?",
-                    (result.similarity, result.reason, job_id),
+                    (result.similarity, result.reason, jid),
                 )
             else:
                 conn.execute(
@@ -60,7 +60,7 @@ class JobStore:
                            (id, company, title, url, location, similarity, reason, status, found_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?)""",
                     (
-                        job_id,
+                        jid,
                         company,
                         result.job.title,
                         result.job.url,

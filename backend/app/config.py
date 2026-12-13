@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     companies_file: Path = _BASE / "companies.json"
     job_db_file: Path = _BASE / "jobs.db"
     target_companies_file: Path = _BASE / "app" / "data" / "target_companies.json"
+    memory_dir: Path = _BASE / "memory"
+
+    # Agent
+    agent_model: str = "claude-opus-5-5"
+    agent_effort: str = "medium"  # low | medium | high | xhigh | max
+    agent_max_iterations: int = 25
+    agent_web_tools: bool = True  # Anthropic-hosted web_search / web_fetch
 
 
 settings = Settings()

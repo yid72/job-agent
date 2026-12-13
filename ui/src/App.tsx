@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import AgentPage from './pages/AgentPage.tsx'
 import CompaniesPage from './pages/CompaniesPage.tsx'
 import CompanyJobsPage from './pages/CompanyJobsPage.tsx'
 
@@ -9,6 +10,7 @@ export default function App() {
         <div className="brand">Job Agent</div>
         <NavLink to="/companies">Companies</NavLink>
         <NavLink to="/jobs">Matched jobs</NavLink>
+        <NavLink to="/agent">Agent</NavLink>
       </nav>
       <main className="content">
         <Routes>
@@ -16,6 +18,7 @@ export default function App() {
           <Route path="/companies" element={<CompaniesPage />} />
           <Route path="/jobs" element={<CompanyJobsPage />} />
           <Route path="/jobs/:company" element={<CompanyJobsPage />} />
+          <Route path="/agent" element={<AgentPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

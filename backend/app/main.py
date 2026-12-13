@@ -2,7 +2,10 @@ import json
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
+from app.agent.runner import AgentService
 from app.config import settings
 from app.schemas import (
     Company,
@@ -22,6 +25,7 @@ from app.services.usage_tracker import UsageTracker
 
 tracker = UsageTracker()
 store = JobStore(settings.job_db_file)
+agent = AgentService(store, tracker)
 
 
 @asynccontextmanager
@@ -210,6 +214,46 @@ def update_job_status(job_id: str, body: JobStatusUpdate) -> dict:
     if not store.update_status(job_id, body.status):
         raise HTTPException(404, f"Job '{job_id}' not found.")
     return {"id": job_id, "status": body.status}
+
+
+# ---------------------------------------------------------------------------
+# Agent: Claude decides which tools to call
+# ---------------------------------------------------------------------------
+
+class AgentChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+    session_id: str | None = None
+
+
+@app.post("/agent/chat")
+async def agent_chat(body: AgentChatRequest) -> StreamingResponse:
+    """Run one agent turn. Streams Server-Sent Events: text, tool_call, tool_result, error, done.
+
+    Pass the session_id from the `done` event to continue the conversation.
+    """
+    session = agent.get_or_create(body.session_id)
+
+    async def events():
+        yield _sse({"type": "session", "session_id": session.id})
+        async for event in agent.run_turn(session, body.message):
+            yield _sse(event)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.delete("/agent/sessions/{session_id}")
+def agent_delete_session(session_id: str) -> dict:
+    if not agent.delete(session_id):
+        raise HTTPException(404, f"Session '{session_id}' not found.")
+    return {"deleted": session_id}
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
 
 
 # ---------------------------------------------------------------------------

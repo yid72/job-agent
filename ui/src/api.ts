@@ -72,3 +72,56 @@ export function updateJobStatus(id: string, status: JobStatus): Promise<{ id: st
     body: JSON.stringify({ status }),
   })
 }
+export function listAllJobs(): Promise<StoredJob[]> {
+  return request<StoredJob[]>('/search/results')
+}
+
+// --- Agent ---
+
+export type AgentEvent =
+  | { type: 'session'; session_id: string }
+  | { type: 'text'; text: string }
+  | { type: 'tool_call'; id: string; name: string; input: Record<string, unknown>; server?: boolean }
+  | { type: 'tool_result'; id: string; is_error: boolean; preview: string }
+  | { type: 'error'; message: string }
+  | { type: 'done'; session_id: string }
+
+// Runs one agent turn, calling onEvent for each Server-Sent Event the backend streams.
+// Each turn is billed to the backend's API key.
+export async function streamAgentChat(
+  message: string,
+  sessionId: string | null,
+  onEvent: (e: AgentEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch('/api/agent/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, session_id: sessionId }),
+    signal,
+  })
+  if (!res.ok || !res.body) throw new Error(`${res.status}: ${res.statusText}`)
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    let sep: number
+    while ((sep = buffer.indexOf('\n\n')) !== -1) {
+      const frame = buffer.slice(0, sep)
+      buffer = buffer.slice(sep + 2)
+      const data = frame
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart())
+        .join('\n')
+      if (data) onEvent(JSON.parse(data) as AgentEvent)
+    }
+  }
+}
+
+export async function deleteAgentSession(sessionId: string): Promise<void> {
+  await fetch(`/api/agent/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
+}

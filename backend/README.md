@@ -47,6 +47,33 @@ curl -X PATCH "http://localhost:8000/jobs/<id>/status" \
 
 ---
 
+## Agent mode
+
+`POST /agent/chat` runs a tool-using agent (Claude Opus 5.5). Instead of the fixed `/search` pipeline,
+Claude decides which tools to call: list/search companies, read full postings, save jobs with a reason,
+update statuses, read the resume, remember preferences, and (optionally) search the web.
+Code lives in `app/agent/` (`tools.py` = tools, `runner.py` = loop + sessions).
+
+```bash
+# Streams Server-Sent Events: session, text, tool_call, tool_result, error, done
+curl -N -X POST http://localhost:8000/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Find staff-level AI infra roles at AI companies in the Bay Area and save the best 3"}'
+
+# Continue the conversation with the session_id from the `done` event
+curl -N -X POST http://localhost:8000/agent/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Any of those remote-friendly?", "session_id": "<id>"}'
+```
+
+Preferences: every `*.md` in `memory/` (except `MEMORY.md`) is loaded into the agent's system prompt;
+`remember_preference` appends to `memory/agent_notes.md`. Sessions are in memory and reset on restart.
+
+Settings (`.env`): `AGENT_MODEL` (default `claude-opus-5-5`), `AGENT_EFFORT` (`medium`),
+`AGENT_MAX_ITERATIONS` (`25`), `AGENT_WEB_TOOLS` (`true`; turn off if web search isn't enabled for your org).
+
+---
+
 ## API Reference
 
 ### Companies
