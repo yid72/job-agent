@@ -9,6 +9,20 @@ It also has an **agent mode** (the Agent page in the UI, `POST /agent/chat` in t
 | [`backend/`](backend) | FastAPI server, SQLite storage (`jobs.db`)    | `backend/README.md`   |
 | [`ui/`](ui)           | React + TypeScript + Vite frontend            | `ui/README.md`        |
 
+## Screenshots
+
+**Matched jobs**: ranked results with salary and return-to-office (RTO) policy, plus a status you set for each job.
+
+![Matched jobs](docs/screenshots/matched-jobs.png)
+
+**Agent**: ask in plain language; Claude searches, reads postings and saves the jobs it recommends.
+
+![Agent](docs/screenshots/agent.png)
+
+**Companies**: target companies and where their job postings come from.
+
+![Companies](docs/screenshots/companies.png)
+
 ## Prerequisites
 
 - Python 3 (for the backend)
