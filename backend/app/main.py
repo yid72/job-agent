@@ -225,6 +225,12 @@ def search_results(
     return [StoredJob(**row) for row in store.all_jobs(status, company)]
 
 
+@app.get("/search/last")
+def last_search(company: str = Query(..., description="Saved company name")) -> dict:
+    """When this company was last searched: {searched_at (UTC ISO) | null, jobs_fetched, error}."""
+    return store.last_search(company) or {"company": company.lower(), "searched_at": None}
+
+
 @app.get("/search/stats")
 def search_stats() -> dict:
     return store.stats()

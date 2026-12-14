@@ -74,6 +74,8 @@ class SearchCriteria(BaseModel):
     min_salary: int | None = Field(default=None, ge=0)  # annual; compared with the top of the range
     include_unknown_salary: bool = True
 
+    max_per_company: int = Field(default=20, ge=1, le=200)  # top-ranked roles kept per company
+
     role_keywords: list[str] = Field(default_factory=lambda: list(DEFAULT_ROLE_KEYWORDS))
     exclude_keywords: list[str] = Field(default_factory=lambda: list(DEFAULT_EXCLUDE_KEYWORDS))
 

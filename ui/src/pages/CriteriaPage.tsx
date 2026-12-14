@@ -142,6 +142,16 @@ export default function CriteriaPage() {
           />
         </Field>
 
+        <Field label="Max roles per company" hint="Each search keeps this many of the company's best-ranked roles.">
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={form.max_per_company}
+            onChange={(e) => update('max_per_company', Math.max(1, Number(e.target.value) || 1))}
+          />
+        </Field>
+
         <Field label="Target roles" hint="One per line. The title must contain at least one.">
           <textarea rows={6} value={roles} onChange={(e) => setRoles(e.target.value)} />
         </Field>

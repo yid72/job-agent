@@ -15,6 +15,8 @@ _EXTRA_COLUMNS = {
     "salary_currency": "TEXT",
     "workplace": "TEXT",
     "workplace_detail": "TEXT",
+    "posted_at": "TEXT",
+    "source": "TEXT",  # 'search' (default when NULL) or 'agent'
 }
 
 
@@ -27,8 +29,11 @@ def _now() -> str:
 
 
 def _details(result: MatchResult) -> tuple:
-    j = result.job
-    return (j.salary_min, j.salary_max, j.salary_currency, j.workplace, j.workplace_detail)
+    return _details_of(result.job)
+
+
+def _details_of(j: JobPosting) -> tuple:
+    return (j.salary_min, j.salary_max, j.salary_currency, j.workplace, j.workplace_detail, j.posted_at)
 
 
 class JobStore:
@@ -56,13 +61,21 @@ class JobStore:
                     found_at TEXT NOT NULL
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS searches (
+                    company      TEXT PRIMARY KEY,
+                    searched_at  TEXT NOT NULL,
+                    jobs_fetched INTEGER,
+                    error        TEXT
+                )
+            """)
             # Columns added after the first release: add them to existing databases.
             have = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)")}
             for col, sql_type in _EXTRA_COLUMNS.items():
                 if col not in have:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} {sql_type}")
 
-    def upsert(self, company: str, result: MatchResult) -> None:
+    def upsert(self, company: str, result: MatchResult, source: str = "search") -> None:
         jid = job_id(result.job.url)
         with self._conn() as conn:
             existing = conn.execute(
@@ -74,17 +87,19 @@ class JobStore:
                 conn.execute(
                     """UPDATE jobs SET similarity = ?, reason = ?,
                            salary_min = ?, salary_max = ?, salary_currency = ?,
-                           workplace = ?, workplace_detail = ?,
-                           status = CASE WHEN status = 'closed' THEN 'new' ELSE status END
+                           workplace = ?, workplace_detail = ?, posted_at = ?,
+                           status = CASE WHEN status = 'closed' THEN 'new' ELSE status END,
+                           source = CASE WHEN ? = 'agent' THEN 'agent' ELSE source END
                        WHERE id = ?""",
-                    (result.similarity, result.reason, *_details(result), jid),
+                    (result.similarity, result.reason, *_details(result), source, jid),
                 )
             else:
                 conn.execute(
                     """INSERT INTO jobs
                            (id, company, title, url, location, similarity, reason, status, found_at,
-                            salary_min, salary_max, salary_currency, workplace, workplace_detail)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?)""",
+                            salary_min, salary_max, salary_currency, workplace, workplace_detail, posted_at,
+                            source)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         jid,
                         company,
@@ -95,6 +110,7 @@ class JobStore:
                         result.reason,
                         _now(),
                         *_details(result),
+                        source,
                     ),
                 )
 
@@ -129,17 +145,48 @@ class JobStore:
             updates, stale = [], []
             for r in rows:
                 if (j := live.get(r["url"])) is not None:
-                    updates.append((j.salary_min, j.salary_max, j.salary_currency,
-                                    j.workplace, j.workplace_detail, r["id"]))
+                    updates.append((*_details_of(j), r["id"]))
                 elif r["status"] in ("new", "seen"):
                     stale.append((r["id"],))
             conn.executemany(
                 """UPDATE jobs SET salary_min = ?, salary_max = ?, salary_currency = ?,
-                       workplace = ?, workplace_detail = ? WHERE id = ?""",
+                       workplace = ?, workplace_detail = ?, posted_at = ? WHERE id = ?""",
                 updates,
             )
             conn.executemany("UPDATE jobs SET status = 'closed' WHERE id = ?", stale)
             return len(stale)
+
+    def prune_suggestions(self, company: str, keep_urls: set[str]) -> int:
+        """Delete this company's untouched search suggestions that are no longer in its top results.
+
+        Keeps anything the user acted on (seen/applied/dismissed) and jobs the agent saved.
+        """
+        with self._conn() as conn:
+            rows = conn.execute(
+                """SELECT id, url FROM jobs WHERE company = ? AND status = 'new'
+                       AND COALESCE(source, 'search') = 'search'""",
+                (company.lower(),),
+            ).fetchall()
+            drop = [(r["id"],) for r in rows if r["url"] not in keep_urls]
+            conn.executemany("DELETE FROM jobs WHERE id = ?", drop)
+            return len(drop)
+
+    def record_search(self, company: str, jobs_fetched: int | None, error: str | None = None) -> None:
+        """Remember when a company was last searched (successful or not)."""
+        with self._conn() as conn:
+            conn.execute(
+                """INSERT INTO searches (company, searched_at, jobs_fetched, error) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(company) DO UPDATE SET
+                       searched_at = excluded.searched_at,
+                       jobs_fetched = excluded.jobs_fetched,
+                       error = excluded.error""",
+                (company.lower(), _now(), jobs_fetched, error),
+            )
+
+    def last_search(self, company: str) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute("SELECT * FROM searches WHERE company = ?", (company.lower(),)).fetchone()
+            return dict(row) if row else None
 
     def update_status(self, job_id: str, status: str) -> bool:
         with self._conn() as conn:

@@ -1,5 +1,6 @@
 import asyncio
 import html
+from datetime import datetime, timezone
 import json
 import re
 
@@ -26,8 +27,14 @@ def _detect_board(url: str) -> tuple[str, str] | None:
         return "greenhouse", m.group(1)
     if m := re.search(r"jobs\.lever\.co/([\w-]+)", url):
         return "lever", m.group(1)
+    if m := re.search(r"jobs\.ashbyhq\.com/([\w.-]+)", url):
+        return "ashby", m.group(1)
     if "jobs.apple.com" in url:
         return "apple", "apple"
+    if "careers.oracle.com" in url:
+        return "oracle", "oracle"
+    if "jobs.netflix.com" in url or "explore.jobs.netflix.net" in url:
+        return "netflix", "netflix"
     return None
 
 
@@ -35,7 +42,17 @@ def _html_to_text(markup: str) -> str:
     return BeautifulSoup(markup, "html.parser").get_text(" ", strip=True)
 
 
-def _posting(title, url, location, desc, salary: Salary | None, workplace) -> JobPosting:
+def _date(value) -> str | None:
+    """ISO 'YYYY-MM-DD' from an ISO timestamp/date string or epoch milliseconds."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc).date().isoformat()
+    m = re.match(r"\d{4}-\d{2}-\d{2}", str(value))
+    return m.group(0) if m else None
+
+
+def _posting(title, url, location, desc, salary: Salary | None, workplace, posted=None) -> JobPosting:
     return JobPosting(
         title=title,
         url=url,
@@ -46,6 +63,7 @@ def _posting(title, url, location, desc, salary: Salary | None, workplace) -> Jo
         salary_currency=salary.currency if salary else None,
         workplace=workplace.type,
         workplace_detail=workplace.detail,
+        posted_at=_date(posted),
     )
 
 
@@ -60,7 +78,8 @@ async def _fetch_greenhouse(client: httpx.AsyncClient, slug: str) -> list[JobPos
         location = (j.get("location") or {}).get("name")
         salary = salary_from_greenhouse(j.get("pay_input_ranges")) or salary_from_text(desc)
         workplace = workplace_from(desc, location, greenhouse_workplace_hint(j.get("metadata")))
-        jobs.append(_posting(j["title"], j["absolute_url"], location, desc, salary, workplace))
+        jobs.append(_posting(j["title"], j["absolute_url"], location, desc, salary, workplace,
+                             j.get("first_published") or j.get("updated_at")))
     return jobs
 
 
@@ -78,8 +97,125 @@ async def _fetch_lever(client: httpx.AsyncClient, slug: str) -> list[JobPosting]
         location = (j.get("categories") or {}).get("location")
         salary = salary_from_lever(j.get("salaryRange")) or salary_from_text(desc)
         workplace = workplace_from(desc, location, j.get("workplaceType"))
-        jobs.append(_posting(j.get("text", "Untitled"), j.get("hostedUrl", ""), location, desc, salary, workplace))
+        jobs.append(_posting(j.get("text", "Untitled"), j.get("hostedUrl", ""), location, desc, salary, workplace,
+                             j.get("createdAt")))
     return jobs
+
+
+def _ashby_salary(compensation: dict | None) -> Salary | None:
+    for c in (compensation or {}).get("summaryComponents") or []:
+        if c.get("compensationType") == "Salary" and "YEAR" in (c.get("interval") or "").upper() and c.get("minValue"):
+            return Salary(int(c["minValue"]), int(c.get("maxValue") or c["minValue"]), c.get("currencyCode") or "USD")
+    return None
+
+
+async def _fetch_ashby(client: httpx.AsyncClient, slug: str) -> list[JobPosting]:
+    resp = await client.get(
+        f"https://api.ashbyhq.com/posting-api/job-board/{slug}", params={"includeCompensation": "true"}
+    )
+    resp.raise_for_status()
+    jobs = []
+    for j in resp.json().get("jobs", []):
+        if j.get("isListed") is False:
+            continue
+        locations = [j.get("location")] + [s.get("location") for s in j.get("secondaryLocations") or []]
+        location = "; ".join(loc for loc in locations if loc) or None
+        if j.get("isRemote") and location and "remote" not in location.lower():
+            location += " (Remote)"
+        desc = j.get("descriptionPlain") or _html_to_text(j.get("descriptionHtml") or "")
+        comp = j.get("compensation") or {}
+        salary = (
+            _ashby_salary(comp)
+            or salary_from_text(comp.get("scrapeableCompensationSalarySummary") or "")
+            or salary_from_text(desc)
+        )
+        workplace = workplace_from(desc, location, j.get("workplaceType"))
+        jobs.append(_posting(j["title"], j["jobUrl"], location, desc, salary, workplace, j.get("publishedAt")))
+    return jobs
+
+
+# Oracle's careers site is Oracle Cloud Recruiting; its search API is public.
+ORACLE_API = "https://eeho.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+ORACLE_SITE = "CX_45001"
+ORACLE_US = "300000000149325"  # location facet id for United States
+ORACLE_QUERIES = ("software engineer", "software developer", "AI engineer")
+ORACLE_PAGE, ORACLE_MAX_PAGES = 200, 3
+
+
+async def _fetch_oracle(client: httpx.AsyncClient) -> list[JobPosting]:
+    async def crawl(query: str) -> list[dict]:
+        out: list[dict] = []
+        for page in range(ORACLE_MAX_PAGES):
+            finder = (
+                f"findReqs;siteNumber={ORACLE_SITE},keyword={query},locationId={ORACLE_US},"
+                f"limit={ORACLE_PAGE},offset={page * ORACLE_PAGE},sortBy=RELEVANCY"
+            )
+            resp = await client.get(
+                ORACLE_API,
+                params={"onlyData": "true", "expand": "requisitionList.secondaryLocations", "finder": finder},
+            )
+            resp.raise_for_status()
+            item = (resp.json().get("items") or [{}])[0]
+            batch = item.get("requisitionList") or []
+            out += batch
+            if len(batch) < ORACLE_PAGE or len(out) >= int(item.get("TotalJobsCount") or 0):
+                break
+        return out
+
+    jobs: dict[str, JobPosting] = {}
+    for r in (r for batch in await asyncio.gather(*(crawl(q) for q in ORACLE_QUERIES)) for r in batch):
+        url = f"https://careers.oracle.com/en/sites/jobsearch/job/{r['Id']}"
+        if url in jobs:
+            continue
+        locations = [r.get("PrimaryLocation")] + [s.get("Name") for s in r.get("secondaryLocations") or []]
+        location = "; ".join(dict.fromkeys(loc for loc in locations if loc)) or None
+        desc = r.get("ShortDescriptionStr") or ""
+        workplace = workplace_from(desc, location, r.get("WorkplaceType") or None)
+        jobs[url] = _posting(r["Title"], url, location, desc, salary_from_text(desc), workplace, r.get("PostedDate"))
+    return list(jobs.values())
+
+
+# Netflix's careers site (jobs.netflix.com) is backed by Eightfold's public jobs API.
+NETFLIX_API = "https://explore.jobs.netflix.net/api/apply/v2/jobs"
+NETFLIX_PAGE = 10  # the API returns at most 10 per request
+NETFLIX_QUERY = "software engineer"  # ~150 of ~450 roles; the API rate-limits whole-board crawls
+NETFLIX_CONCURRENCY = 2
+_NETFLIX_WORKPLACE = {"onsite": "Onsite", "remote": "Remote", "hybrid": "Hybrid"}
+
+
+async def _fetch_netflix(client: httpx.AsyncClient) -> list[JobPosting]:
+    async def page(start: int) -> dict:
+        params = {"domain": "netflix.com", "query": NETFLIX_QUERY, "start": start, "num": NETFLIX_PAGE}
+        for attempt in range(4):
+            resp = await client.get(NETFLIX_API, params=params)
+            if resp.status_code != 429:
+                break
+            # Rate limited: wait as told (or back off 2s, 4s, 8s) and try again.
+            await asyncio.sleep(float(resp.headers.get("retry-after") or 2 ** (attempt + 1)))
+        resp.raise_for_status()
+        return resp.json()
+
+    first = await page(0)
+    total = int(first.get("count") or 0)
+    sem = asyncio.Semaphore(NETFLIX_CONCURRENCY)
+
+    async def limited(start: int) -> dict:
+        async with sem:
+            return await page(start)
+
+    rest = await asyncio.gather(*(limited(s) for s in range(NETFLIX_PAGE, total, NETFLIX_PAGE)))
+    jobs: dict[str, JobPosting] = {}
+    for p in (p for batch in [first, *rest] for p in batch.get("positions") or []):
+        url = p.get("canonicalPositionUrl") or f"https://explore.jobs.netflix.net/careers/job/{p['id']}"
+        if url in jobs:
+            continue
+        location = "; ".join(p.get("locations") or [p.get("location") or ""]) or None
+        desc = _html_to_text(p.get("job_description") or "")
+        hint = _NETFLIX_WORKPLACE.get((p.get("work_location_option") or "").lower())
+        created = p.get("t_create")  # epoch seconds
+        posted = datetime.fromtimestamp(created, tz=timezone.utc).isoformat() if created else None
+        jobs[url] = _posting(p["name"], url, location, desc, salary_from_text(desc), workplace_from(desc, location, hint), posted)
+    return list(jobs.values())
 
 
 class UnsupportedJobSite(Exception):
@@ -131,7 +267,9 @@ async def _fetch_apple(client: httpx.AsyncClient) -> list[JobPosting]:
         location = "; ".join(loc.get("name", "") for loc in r.get("locations") or []) or None
         desc = r.get("jobSummary") or ""
         workplace = workplace_from(desc, location, "Remote" if r.get("homeOffice") else None)
-        jobs[url] = _posting(r["postingTitle"], url, location, desc, salary_from_text(desc), workplace)
+        jobs[url] = _posting(
+            r["postingTitle"], url, location, desc, salary_from_text(desc), workplace, r.get("postDateInGMT")
+        )
     return list(jobs.values())
 
 
@@ -177,6 +315,12 @@ async def fetch_jobs(job_site_url: str) -> list[JobPosting]:
                 return await _fetch_greenhouse(client, slug)
             if board_type == "lever":
                 return await _fetch_lever(client, slug)
+            if board_type == "ashby":
+                return await _fetch_ashby(client, slug)
             if board_type == "apple":
                 return await _fetch_apple(client)
+            if board_type == "oracle":
+                return await _fetch_oracle(client)
+            if board_type == "netflix":
+                return await _fetch_netflix(client)
         return await _fetch_generic(client, job_site_url)

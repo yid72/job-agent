@@ -4,7 +4,7 @@
     "category": "ai"
   },
   "openai": {
-    "url": "https://boards.greenhouse.io/openai",
+    "url": "https://jobs.ashbyhq.com/openai",
     "category": "ai"
   },
   "scale ai": {
@@ -12,7 +12,7 @@
     "category": "ai"
   },
   "cohere": {
-    "url": "https://jobs.lever.co/cohere",
+    "url": "https://jobs.ashbyhq.com/cohere",
     "category": "ai"
   },
   "weights & biases": {
@@ -24,7 +24,7 @@
     "category": "ai"
   },
   "anyscale": {
-    "url": "https://jobs.lever.co/anyscale",
+    "url": "https://jobs.ashbyhq.com/anyscale",
     "category": "ai"
   },
   "groq": {
@@ -32,7 +32,7 @@
     "category": "ai"
   },
   "perplexity ai": {
-    "url": "https://boards.greenhouse.io/perplexityai",
+    "url": "https://jobs.ashbyhq.com/perplexity",
     "category": "ai"
   },
   "together ai": {
@@ -40,7 +40,7 @@
     "category": "ai"
   },
   "elevenlabs": {
-    "url": "https://boards.greenhouse.io/elevenlabs",
+    "url": "https://jobs.ashbyhq.com/elevenlabs",
     "category": "ai"
   },
   "allen institute for ai": {
@@ -80,7 +80,7 @@
     "category": "other"
   },
   "meta": {
-    "url": "https://www.metacareers.com/jobs",
+    "url": "https://www.metacareers.com/",
     "category": "other"
   },
   "google": {
@@ -92,7 +92,7 @@
     "category": "other"
   },
   "netflix": {
-    "url": "https://boards.greenhouse.io/netflix",
+    "url": "https://jobs.netflix.com/",
     "category": "other"
   },
   "coupang": {
@@ -104,7 +104,7 @@
     "category": "other"
   },
   "snowflake": {
-    "url": "https://boards.greenhouse.io/snowflake",
+    "url": "https://jobs.ashbyhq.com/snowflake",
     "category": "other"
   },
   "instacart": {
@@ -117,6 +117,14 @@
   },
   "doordash": {
     "url": "https://boards.greenhouse.io/doordash",
+    "category": "other"
+  },
+  "harvey": {
+    "url": "https://jobs.ashbyhq.com/harvey",
+    "category": "ai"
+  },
+  "oracle": {
+    "url": "https://careers.oracle.com/en/sites/jobsearch",
     "category": "other"
   }
 }

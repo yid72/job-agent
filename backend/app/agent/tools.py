@@ -118,6 +118,8 @@ def build_tools(ctx: AgentContext) -> list:
                 return name, [], f"{type(exc).__name__}: {exc}"
 
         results = await asyncio.gather(*(fetch_one(n, u) for n, u in targets.items()))
+        for name, jobs, err in results:
+            ctx.store.record_search(name, None if err else len(jobs), err)
         by_company = {name: jobs for name, jobs, err in results if err is None}
         for name, jobs in by_company.items():
             if jobs:  # keep the tracked list free of postings that were taken down
@@ -160,6 +162,7 @@ def build_tools(ctx: AgentContext) -> list:
                 "score": round(score, 3),
                 "salary": _salary_text(posting),
                 "workplace": posting.workplace,
+                "posted": posting.posted_at,
                 "url": posting.url,
             })
         return _dump({**summary, "results": out})
@@ -185,6 +188,7 @@ def build_tools(ctx: AgentContext) -> list:
             "job_id": job_id, "company": found.company, "title": p.title,
             "location": p.location, "url": p.url,
             "salary": _salary_text(p), "workplace": p.workplace, "workplace_detail": p.workplace_detail,
+            "posted": p.posted_at,
             "description": desc,
         })
 
@@ -204,6 +208,7 @@ def build_tools(ctx: AgentContext) -> list:
         ctx.store.upsert(
             found.company,
             MatchResult(job=found.posting, similarity=found.score, reason=reason),
+            source="agent",
         )
         return _dump({"saved": job_id})
 
@@ -222,7 +227,7 @@ def build_tools(ctx: AgentContext) -> list:
         """
         rows = ctx.store.all_jobs(status, company)[: max(1, min(limit, 100))]
         return _dump([
-            {k: r[k] for k in ("id", "company", "title", "location", "workplace", "status", "reason", "url")}
+            {k: r[k] for k in ("id", "company", "title", "location", "workplace", "posted_at", "status", "reason", "url")}
             | {"salary": _salary_text(r)}
             for r in rows
         ])

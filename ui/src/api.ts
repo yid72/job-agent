@@ -22,6 +22,7 @@ export interface StoredJob {
   salary_currency: string | null
   workplace: 'Onsite' | 'Hybrid' | 'Remote' | null
   workplace_detail: string | null
+  posted_at: string | null // YYYY-MM-DD from the job board
   similarity: number | null
   reason: string | null
   status: JobStatus
@@ -52,9 +53,36 @@ export function describeBoard(url: string): { label: string; supported: boolean 
   if (gh) return { label: `Greenhouse · ${gh[1]}`, supported: true }
   const lever = url.match(/jobs\.lever\.co\/([\w-]+)/)
   if (lever) return { label: `Lever · ${lever[1]}`, supported: true }
+  const ashby = url.match(/jobs\.ashbyhq\.com\/([\w.-]+)/)
+  if (ashby) return { label: `Ashby · ${ashby[1]}`, supported: true }
   if (url.includes('jobs.apple.com')) return { label: 'Apple Jobs', supported: true }
+  if (url.includes('careers.oracle.com')) return { label: 'Oracle Careers', supported: true }
+  if (/jobs\.netflix\.com|explore\.jobs\.netflix\.net/.test(url)) return { label: 'Netflix Careers', supported: true }
   const host = URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
   return { label: host, supported: false }
+}
+
+// "Dec 11" (with the year if not this year) and "3 days ago", from a YYYY-MM-DD date.
+export function formatPosted(date: string | null): { label: string; ago: string } | null {
+  const m = date?.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) // local date, no timezone shift
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const days = Math.round((today.getTime() - d.getTime()) / 86_400_000)
+  const label = d.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
+  })
+  const ago =
+    days <= 0 ? 'today'
+    : days === 1 ? 'yesterday'
+    : days < 14 ? `${days} days ago`
+    : days < 60 ? `${Math.round(days / 7)} weeks ago`
+    : days < 730 ? `${Math.round(days / 30)} months ago`
+    : `${Math.round(days / 365)} years ago`
+  return { label, ago }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -94,6 +122,35 @@ export function listJobs(company: string, status?: JobStatus): Promise<StoredJob
 export function searchCompany(company: string, rerank: boolean, topK = 20): Promise<SearchResponse> {
   const params = new URLSearchParams({ company, rerank: String(rerank), top_k: String(topK) })
   return request<SearchResponse>(`/search?${params}`)
+}
+
+export interface LastSearch {
+  company: string
+  searched_at: string | null // UTC ISO timestamp; null if never searched
+  jobs_fetched?: number | null
+  error?: string | null
+}
+
+export function getLastSearch(company: string): Promise<LastSearch> {
+  return request<LastSearch>(`/search/last?${new URLSearchParams({ company })}`)
+}
+
+// "just now", "5 minutes ago", "1 hour ago", "2 days ago"
+export function timeAgo(iso: string, now = Date.now()): string {
+  const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
+  const units: [string, number][] = [
+    ['year', 31_536_000],
+    ['month', 2_592_000],
+    ['week', 604_800],
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+  ]
+  for (const [unit, size] of units) {
+    const n = Math.floor(secs / size)
+    if (n >= 1) return `${n} ${unit}${n > 1 ? 's' : ''} ago`
+  }
+  return 'just now'
 }
 
 export function updateJobStatus(id: string, status: JobStatus): Promise<{ id: string; status: JobStatus }> {
@@ -171,6 +228,7 @@ export interface SearchCriteria {
   include_unknown_workplace: boolean
   min_salary: number | null
   include_unknown_salary: boolean
+  max_per_company: number
   role_keywords: string[]
   exclude_keywords: string[]
 }

@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     resume_dir: Path = _BASE / "resumes"
     embedding_model: str = "all-MiniLM-L6-v2"
     rerank_model: str = "claude-haiku-4-5"
-    max_jobs_to_embed: int = 200
+    max_jobs_to_embed: int = 3000
     companies_file: Path = _BASE / "companies.json"
     job_db_file: Path = _BASE / "jobs.db"
     target_companies_file: Path = _BASE / "app" / "data" / "target_companies.json"

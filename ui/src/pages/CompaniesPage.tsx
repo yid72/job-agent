@@ -80,7 +80,7 @@ export default function CompaniesPage() {
 function BoardCell({ company, host }: { company: Company; host: string | null | undefined }) {
   const { label, supported } = describeBoard(company.url)
   // Greenhouse/Lever-backed companies often show their jobs on their own site.
-  const ownSite = host && !/greenhouse\.io$|lever\.co$/.test(host) ? host : null
+  const ownSite = host && !/greenhouse\.io$|lever\.co$|ashbyhq\.com$/.test(host) ? host : null
   return (
     <>
       <a href={company.url} target="_blank" rel="noreferrer" title={company.url}>

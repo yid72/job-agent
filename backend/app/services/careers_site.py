@@ -32,6 +32,11 @@ async def _resolve(client: httpx.AsyncClient, board_url: str) -> str | None:
             resp.raise_for_status()
             jobs = resp.json()
             return _host(jobs[0].get("hostedUrl")) if jobs else None
+        if m := re.search(r"jobs\.ashbyhq\.com/([\w.-]+)", board_url):
+            resp = await client.get(f"https://api.ashbyhq.com/posting-api/job-board/{m.group(1)}")
+            resp.raise_for_status()
+            jobs = resp.json().get("jobs") or []
+            return _host(jobs[0]["jobUrl"]) if jobs else None
         return _host(board_url)
     except (httpx.HTTPError, ValueError, KeyError):
         return None  # unknown; try again next time

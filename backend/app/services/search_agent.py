@@ -1,6 +1,7 @@
 import asyncio
 
 from app.schemas import JobPosting, MatchResult, SearchJobResult, SearchResponse
+from app.services.criteria import load_criteria
 from app.services.job_filter import filter_jobs
 from app.services.job_scraper import fetch_jobs
 from app.services.job_store import JobStore
@@ -47,6 +48,7 @@ async def run_search(
     total_scraped = 0
 
     for company, jobs, error in fetch_results:
+        store.record_search(company, None if error else len(jobs), error)
         if error is not None:
             failed.append(company)
             reasons[company] = error
@@ -72,36 +74,40 @@ async def run_search(
 
     url_to_company = {job.url: company for company, job in filtered}
     jobs_list = [job for _, job in filtered]
+    per_company = load_criteria().max_per_company
 
-    # Stage 1: embedding rank
-    fetch_k = min(top_k * 3 if rerank else top_k, len(jobs_list))
-    candidates: list[tuple[JobPosting, float]] = embed_and_rank(
-        resume_text, jobs_list, top_k=fetch_k
-    )
+    # Stage 1: embedding rank of everything that passed the filters
+    ranked: list[tuple[JobPosting, float]] = embed_and_rank(resume_text, jobs_list, top_k=len(jobs_list))
 
-    # Stage 2: optional LLM rerank
-    if rerank and candidates:
-        match_results: list[MatchResult] = await rerank_with_llm(
-            resume_text, candidates[: top_k * 2], tracker
-        )
+    # Keep each company's top N, and drop its older suggestions that fell out of that list
+    kept: list[tuple[JobPosting, float]] = []
+    count: dict[str, int] = {}
+    for job, score in ranked:
+        company = url_to_company[job.url]
+        if count.get(company, 0) < per_company:
+            count[company] = count.get(company, 0) + 1
+            kept.append((job, score))
+    for company in jobs_by_company:
+        keep_urls = {j.url for j, _ in kept if url_to_company[j.url] == company}
+        for job, score in kept:
+            if url_to_company[job.url] == company:
+                store.upsert(company, MatchResult(job=job, similarity=score))
+        store.prune_suggestions(company, keep_urls)
+
+    # Stage 2: optional LLM rerank of the best overall candidates (adds a reason to each)
+    if rerank and kept:
+        match_results: list[MatchResult] = await rerank_with_llm(resume_text, kept[: top_k * 2], tracker)
+        for match in match_results:
+            store.upsert(url_to_company[match.job.url], match)
     else:
-        match_results = [
-            MatchResult(job=j, similarity=s) for j, s in candidates[:top_k]
-        ]
+        match_results = [MatchResult(job=j, similarity=s) for j, s in kept]
 
-    # Build final results and persist
-    search_results: list[SearchJobResult] = []
-    for match in match_results[:top_k]:
-        company = url_to_company.get(match.job.url, "Unknown")
-        store.upsert(company, match)
-        search_results.append(
-            SearchJobResult(
-                company=company,
-                job=match.job,
-                similarity=match.similarity,
-                reason=match.reason,
-            )
+    search_results = [
+        SearchJobResult(
+            company=url_to_company[m.job.url], job=m.job, similarity=m.similarity, reason=m.reason
         )
+        for m in match_results[:top_k]
+    ]
 
     return SearchResponse(
         companies_searched=len(companies),

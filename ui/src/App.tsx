@@ -8,7 +8,7 @@ export default function App() {
   return (
     <div className="layout">
       <nav className="sidebar">
-        <div className="brand">Job Agent</div>
+        <div className="brand">Tech Job Agent</div>
         <NavLink to="/companies">Companies</NavLink>
         <NavLink to="/jobs">Matched jobs</NavLink>
         <NavLink to="/criteria">Search criteria</NavLink>

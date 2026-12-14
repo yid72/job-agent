@@ -11,6 +11,7 @@ class JobPosting(BaseModel):
     salary_currency: str | None = None
     workplace: str | None = None  # Onsite | Hybrid | Remote
     workplace_detail: str | None = None
+    posted_at: str | None = None  # YYYY-MM-DD, as reported by the job board
 
 
 class MatchResult(BaseModel):
@@ -61,6 +62,7 @@ class StoredJob(BaseModel):
     salary_currency: str | None = None
     workplace: str | None = None
     workplace_detail: str | None = None
+    posted_at: str | None = None  # YYYY-MM-DD, as reported by the job board
     similarity: float | None
     reason: str | None
     status: str
