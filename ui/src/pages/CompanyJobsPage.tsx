@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   JOB_STATUSES,
+  formatSalary,
   listCompanies,
   listJobs,
   searchCompany,
@@ -55,11 +56,12 @@ export default function CompanyJobsPage() {
     setNotice(null)
     try {
       const res = await searchCompany(company, rerank)
-      setNotice(
-        res.companies_failed.length
-          ? `Search failed for ${company}.`
-          : `Scraped ${res.total_jobs_scraped} jobs, ${res.total_jobs_after_filter} passed filters.`,
-      )
+      if (res.companies_failed.length) {
+        const reason = res.failure_reasons[company] ?? res.failure_reasons[company.toLowerCase()]
+        setError(`Search failed for ${company}${reason ? `: ${reason}` : '.'}`)
+      } else {
+        setNotice(`Scraped ${res.total_jobs_scraped} jobs, ${res.total_jobs_after_filter} passed filters.`)
+      }
       await loadJobs()
     } catch (e) {
       setError((e as Error).message)
@@ -127,15 +129,19 @@ export default function CompanyJobsPage() {
         <table>
           <thead>
             <tr>
+              <th className="num">#</th>
               <th className="num">Score</th>
               <th>Role</th>
               <th>Location</th>
+              <th>Salary</th>
+              <th title="Return-to-office policy">RTO</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
-            {jobs.map((j) => (
-              <tr key={j.id} className={j.status === 'dismissed' ? 'dim' : ''}>
+            {jobs.map((j, i) => (
+              <tr key={j.id} className={j.status === 'dismissed' || j.status === 'closed' ? 'dim' : ''}>
+                <td className="num muted">{i + 1}</td>
                 <td className="num">{j.similarity != null ? j.similarity.toFixed(2) : '—'}</td>
                 <td>
                   <a href={j.url} target="_blank" rel="noreferrer" className="name">
@@ -144,6 +150,19 @@ export default function CompanyJobsPage() {
                   {j.reason && <div className="reason">{j.reason}</div>}
                 </td>
                 <td>{j.location ?? '—'}</td>
+                <td className="nowrap">{formatSalary(j) ?? <span className="muted">—</span>}</td>
+                <td>
+                  {j.workplace ? (
+                    <span className={`badge workplace-${j.workplace.toLowerCase()}`} title={j.workplace_detail ?? undefined}>
+                      {j.workplace}
+                    </span>
+                  ) : (
+                    <span className="muted" title="Not stated in the posting">—</span>
+                  )}
+                  {j.workplace_detail && /^\d/.test(j.workplace_detail) && (
+                    <div className="reason">{j.workplace_detail}</div>
+                  )}
+                </td>
                 <td>
                   <select value={j.status} onChange={(e) => changeStatus(j, e.target.value as JobStatus)}>
                     {JOB_STATUSES.map((s) => (

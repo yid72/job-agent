@@ -11,6 +11,7 @@ import anthropic
 
 from app.agent.tools import AgentContext, build_tools
 from app.config import settings
+from app.services.criteria import load_criteria
 from app.services.job_store import JobStore
 from app.services.usage_tracker import UsageTracker
 
@@ -32,6 +33,9 @@ Call out mismatches and unknowns (e.g. RTO not stated) instead of hiding them.
 and what you searched.
 
 Today is {today}.
+
+The user's saved search criteria (search_jobs applies these by default):
+{criteria}
 
 User preferences and notes:
 {preferences}
@@ -75,7 +79,9 @@ class AgentService:
             id=session_id or uuid.uuid4().hex,
             # Frozen per session so the prompt prefix stays cacheable across turns.
             system=SYSTEM_PROMPT.format(
-                today=date.today().isoformat(), preferences=_load_preferences()
+                today=date.today().isoformat(),
+                criteria=load_criteria().summary(),
+                preferences=_load_preferences(),
             ),
             ctx=ctx,
             tools=build_tools(ctx),

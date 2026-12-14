@@ -3,9 +3,19 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.schemas import MatchResult
+from app.schemas import JobPosting, MatchResult
 
-VALID_STATUSES = {"new", "seen", "applied", "dismissed"}
+# "closed" = no longer on the company's job board (set by searches, hidden by default)
+VALID_STATUSES = {"new", "seen", "applied", "dismissed", "closed"}
+
+
+_EXTRA_COLUMNS = {
+    "salary_min": "INTEGER",
+    "salary_max": "INTEGER",
+    "salary_currency": "TEXT",
+    "workplace": "TEXT",
+    "workplace_detail": "TEXT",
+}
 
 
 def job_id(url: str) -> str:
@@ -14,6 +24,11 @@ def job_id(url: str) -> str:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _details(result: MatchResult) -> tuple:
+    j = result.job
+    return (j.salary_min, j.salary_max, j.salary_currency, j.workplace, j.workplace_detail)
 
 
 class JobStore:
@@ -41,6 +56,11 @@ class JobStore:
                     found_at TEXT NOT NULL
                 )
             """)
+            # Columns added after the first release: add them to existing databases.
+            have = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)")}
+            for col, sql_type in _EXTRA_COLUMNS.items():
+                if col not in have:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} {sql_type}")
 
     def upsert(self, company: str, result: MatchResult) -> None:
         jid = job_id(result.job.url)
@@ -49,16 +69,22 @@ class JobStore:
                 "SELECT status, found_at FROM jobs WHERE id = ?", (jid,)
             ).fetchone()
             if existing:
-                # Refresh score/reason but preserve user-set status and original found_at
+                # Refresh score/reason but preserve user-set status and original found_at.
+                # A posting that reappears after being closed counts as new again.
                 conn.execute(
-                    "UPDATE jobs SET similarity = ?, reason = ? WHERE id = ?",
-                    (result.similarity, result.reason, jid),
+                    """UPDATE jobs SET similarity = ?, reason = ?,
+                           salary_min = ?, salary_max = ?, salary_currency = ?,
+                           workplace = ?, workplace_detail = ?,
+                           status = CASE WHEN status = 'closed' THEN 'new' ELSE status END
+                       WHERE id = ?""",
+                    (result.similarity, result.reason, *_details(result), jid),
                 )
             else:
                 conn.execute(
                     """INSERT INTO jobs
-                           (id, company, title, url, location, similarity, reason, status, found_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?)""",
+                           (id, company, title, url, location, similarity, reason, status, found_at,
+                            salary_min, salary_max, salary_currency, workplace, workplace_detail)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?)""",
                     (
                         jid,
                         company,
@@ -68,6 +94,7 @@ class JobStore:
                         result.similarity,
                         result.reason,
                         _now(),
+                        *_details(result),
                     ),
                 )
 
@@ -76,6 +103,8 @@ class JobStore:
         if status:
             clauses.append("status = ?")
             params.append(status)
+        else:
+            clauses.append("status != 'closed'")
         if company:
             clauses.append("company = ?")
             params.append(company.lower())
@@ -85,6 +114,32 @@ class JobStore:
                 f"SELECT * FROM jobs {where} ORDER BY similarity DESC NULLS LAST", params
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def sync_company(self, company: str, live_jobs: list[JobPosting]) -> int:
+        """Reconcile stored jobs with a fresh fetch of the company's board.
+
+        Refreshes salary/workplace on every stored job still posted, and closes new/seen jobs
+        that are no longer posted (applied/dismissed keep their status). Returns how many closed.
+        """
+        live = {j.url: j for j in live_jobs}
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, url, status FROM jobs WHERE company = ?", (company.lower(),)
+            ).fetchall()
+            updates, stale = [], []
+            for r in rows:
+                if (j := live.get(r["url"])) is not None:
+                    updates.append((j.salary_min, j.salary_max, j.salary_currency,
+                                    j.workplace, j.workplace_detail, r["id"]))
+                elif r["status"] in ("new", "seen"):
+                    stale.append((r["id"],))
+            conn.executemany(
+                """UPDATE jobs SET salary_min = ?, salary_max = ?, salary_currency = ?,
+                       workplace = ?, workplace_detail = ? WHERE id = ?""",
+                updates,
+            )
+            conn.executemany("UPDATE jobs SET status = 'closed' WHERE id = ?", stale)
+            return len(stale)
 
     def update_status(self, job_id: str, status: str) -> bool:
         with self._conn() as conn:

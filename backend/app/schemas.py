@@ -6,6 +6,11 @@ class JobPosting(BaseModel):
     url: str
     location: str | None = None
     description: str = ""
+    salary_min: int | None = None  # annual
+    salary_max: int | None = None
+    salary_currency: str | None = None
+    workplace: str | None = None  # Onsite | Hybrid | Remote
+    workplace_detail: str | None = None
 
 
 class MatchResult(BaseModel):
@@ -38,6 +43,7 @@ class SearchJobResult(BaseModel):
 class SearchResponse(BaseModel):
     companies_searched: int
     companies_failed: list[str]
+    failure_reasons: dict[str, str] = {}
     total_jobs_scraped: int
     total_jobs_after_filter: int
     top_k: int
@@ -50,6 +56,11 @@ class StoredJob(BaseModel):
     title: str
     url: str
     location: str | None
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_currency: str | None = None
+    workplace: str | None = None
+    workplace_detail: str | None = None
     similarity: float | None
     reason: str | None
     status: str
@@ -57,4 +68,4 @@ class StoredJob(BaseModel):
 
 
 class JobStatusUpdate(BaseModel):
-    status: str  # new | seen | applied | dismissed
+    status: str  # new | seen | applied | dismissed | closed

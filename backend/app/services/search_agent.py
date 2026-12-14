@@ -43,14 +43,19 @@ async def run_search(
 
     jobs_by_company: dict[str, list[JobPosting]] = {}
     failed: list[str] = []
+    reasons: dict[str, str] = {}
     total_scraped = 0
 
     for company, jobs, error in fetch_results:
         if error is not None:
             failed.append(company)
+            reasons[company] = error
         else:
             jobs_by_company[company] = jobs
             total_scraped += len(jobs)
+            # An empty result more likely means the scraper broke than that every job closed.
+            if jobs:
+                store.sync_company(company, jobs)
 
     # Filter by location and role
     filtered: list[tuple[str, JobPosting]] = filter_jobs(jobs_by_company)
@@ -58,6 +63,7 @@ async def run_search(
         return SearchResponse(
             companies_searched=len(companies),
             companies_failed=failed,
+            failure_reasons=reasons,
             total_jobs_scraped=total_scraped,
             total_jobs_after_filter=0,
             top_k=top_k,
@@ -100,6 +106,7 @@ async def run_search(
     return SearchResponse(
         companies_searched=len(companies),
         companies_failed=failed,
+        failure_reasons=reasons,
         total_jobs_scraped=total_scraped,
         total_jobs_after_filter=len(filtered),
         top_k=top_k,

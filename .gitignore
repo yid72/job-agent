@@ -11,3 +11,4 @@
 # Backend local data
 backend/jobs.db
 backend/memory/
+backend/criteria.json

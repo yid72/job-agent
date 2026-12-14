@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     job_db_file: Path = _BASE / "jobs.db"
     target_companies_file: Path = _BASE / "app" / "data" / "target_companies.json"
     memory_dir: Path = _BASE / "memory"
+    criteria_file: Path = _BASE / "criteria.json"
 
     # Agent
     agent_model: str = "claude-opus-5-5"

@@ -14,7 +14,9 @@ from app.schemas import (
     SearchResponse,
     StoredJob,
 )
+from app.services.careers_site import careers_sites
 from app.services.company_store import VALID_CATEGORIES
+from app.services.criteria import LEVELS, REGIONS, SearchCriteria, load_criteria, save_criteria
 from app.services import company_store
 from app.services.job_scraper import fetch_jobs
 from app.services.job_store import JobStore, VALID_STATUSES
@@ -93,6 +95,12 @@ def list_companies(
     return company_store.list_all_with_meta()
 
 
+@app.get("/companies/careers-sites")
+async def companies_careers_sites() -> dict[str, str | None]:
+    """{company: host its job links point to}, e.g. coinbase -> coinbase.com (jobs via Greenhouse)."""
+    return await careers_sites(company_store.list_all())
+
+
 @app.post("/companies", status_code=201)
 def add_company(
     body: Company,
@@ -136,6 +144,26 @@ def _load_defaults(overwrite: bool = False, category: str | None = None) -> dict
             company_store.add(c["name"], c["job_site_url"], c.get("category", "other"))
             added.append(c["name"])
     return {"added": added, "skipped": skipped}
+
+
+# ---------------------------------------------------------------------------
+# Search criteria (used by /search and the agent)
+# ---------------------------------------------------------------------------
+
+@app.get("/criteria")
+def get_criteria() -> dict:
+    return {
+        "criteria": load_criteria().model_dump(),
+        "defaults": SearchCriteria().model_dump(),
+        "regions": [{"id": k, "label": label} for k, (label, _) in REGIONS.items()],
+        "levels": [{"id": k, "label": v} for k, v in LEVELS.items()],
+    }
+
+
+@app.put("/criteria")
+def put_criteria(body: SearchCriteria) -> dict:
+    save_criteria(body)
+    return body.model_dump()
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +216,7 @@ async def search(
 
 @app.get("/search/results", response_model=list[StoredJob])
 def search_results(
-    status: str | None = Query(None, description="Filter: new | seen | applied | dismissed"),
+    status: str | None = Query(None, description="Filter: new | seen | applied | dismissed | closed (omit = all but closed)"),
     company: str | None = Query(None, description="Filter by saved company name"),
 ) -> list[StoredJob]:
     """Return previously found jobs from the database."""
@@ -208,7 +236,7 @@ def search_stats() -> dict:
 
 @app.patch("/jobs/{job_id}/status")
 def update_job_status(job_id: str, body: JobStatusUpdate) -> dict:
-    """Update a job's status: new | seen | applied | dismissed."""
+    """Update a job's status: new | seen | applied | dismissed | closed."""
     if body.status not in VALID_STATUSES:
         raise HTTPException(400, f"Invalid status. Choose from: {', '.join(VALID_STATUSES)}")
     if not store.update_status(job_id, body.status):

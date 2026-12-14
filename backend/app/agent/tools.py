@@ -24,7 +24,7 @@ from app.services.matcher import embed_and_rank
 from app.services.resume_parser import load_resume
 
 Category = Literal["ai", "fintech", "other"]
-Status = Literal["new", "seen", "applied", "dismissed"]
+Status = Literal["new", "seen", "applied", "dismissed", "closed"]
 
 MAX_DESCRIPTION_CHARS = 8000
 MAX_RESUME_CHARS = 15000
@@ -45,6 +45,15 @@ class AgentContext:
 
 def _dump(obj) -> str:
     return json.dumps(obj, ensure_ascii=False)
+
+
+def _salary_text(job) -> str | None:
+    """'USD 190,000-235,000' from a JobPosting or a stored-job row (dict)."""
+    get = job.get if isinstance(job, dict) else lambda k: getattr(job, k)
+    lo, hi = get("salary_min"), get("salary_max")
+    if lo is None:
+        return None
+    return f"{get('salary_currency') or 'USD'} {lo:,}-{hi:,}" if hi and hi != lo else f"{get('salary_currency') or 'USD'} {lo:,}"
 
 
 def build_tools(ctx: AgentContext) -> list:
@@ -80,7 +89,7 @@ def build_tools(ctx: AgentContext) -> list:
             companies: Company names from list_companies. Omit to search every saved company (or the category).
             category: Search only companies in this category. Ignored when companies is given.
             focus: Short text describing what to prioritize, e.g. "AI infrastructure, LLM serving". Blended with the resume for ranking.
-            apply_default_filters: Keep only Bay Area / Seattle / Remote engineering roles and drop intern/manager/non-engineering titles. Set false to see everything.
+            apply_default_filters: Apply the user's saved search criteria (locations, level, workplace, salary, target roles). Set false to see everything.
             top_k: How many ranked results to return (1-50).
         """
         top_k = max(1, min(top_k, 50))
@@ -110,6 +119,9 @@ def build_tools(ctx: AgentContext) -> list:
 
         results = await asyncio.gather(*(fetch_one(n, u) for n, u in targets.items()))
         by_company = {name: jobs for name, jobs, err in results if err is None}
+        for name, jobs in by_company.items():
+            if jobs:  # keep the tracked list free of postings that were taken down
+                ctx.store.sync_company(name, jobs)
         failed = {name: err for name, _, err in results if err is not None}
         total = sum(len(j) for j in by_company.values())
 
@@ -146,6 +158,8 @@ def build_tools(ctx: AgentContext) -> list:
                 "title": posting.title,
                 "location": posting.location,
                 "score": round(score, 3),
+                "salary": _salary_text(posting),
+                "workplace": posting.workplace,
                 "url": posting.url,
             })
         return _dump({**summary, "results": out})
@@ -169,7 +183,9 @@ def build_tools(ctx: AgentContext) -> list:
             desc = desc[:MAX_DESCRIPTION_CHARS] + " …[truncated]"
         return _dump({
             "job_id": job_id, "company": found.company, "title": p.title,
-            "location": p.location, "url": p.url, "description": desc,
+            "location": p.location, "url": p.url,
+            "salary": _salary_text(p), "workplace": p.workplace, "workplace_detail": p.workplace_detail,
+            "description": desc,
         })
 
     @beta_async_tool
@@ -200,13 +216,14 @@ def build_tools(ctx: AgentContext) -> list:
         """List jobs already in the user's tracked list.
 
         Args:
-            status: Filter by status: new, seen, applied, or dismissed.
+            status: Filter by status: new, seen, applied, dismissed, or closed (no longer posted). Omit to list all but closed.
             company: Filter by company name.
             limit: Maximum rows to return (1-100).
         """
         rows = ctx.store.all_jobs(status, company)[: max(1, min(limit, 100))]
         return _dump([
-            {k: r[k] for k in ("id", "company", "title", "location", "status", "reason", "url")}
+            {k: r[k] for k in ("id", "company", "title", "location", "workplace", "status", "reason", "url")}
+            | {"salary": _salary_text(r)}
             for r in rows
         ])
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { deleteAgentSession, listAllJobs, streamAgentChat, type AgentEvent, type StoredJob } from '../api.ts'
+import { deleteAgentSession, formatSalary, listAllJobs, streamAgentChat, type AgentEvent, type StoredJob } from '../api.ts'
 
 type Item =
   | { kind: 'user'; text: string }
@@ -187,6 +187,8 @@ export default function AgentPage() {
                       {j.company}
                     </Link>
                     {j.location && ` · ${j.location}`}
+                    {j.workplace && ` · ${j.workplace}`}
+                    {formatSalary(j) && ` · ${formatSalary(j)}`}
                   </div>
                 </li>
               ))}

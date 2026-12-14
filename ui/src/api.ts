@@ -1,9 +1,9 @@
 // Typed client for the job-agent FastAPI backend (proxied at /api by Vite).
 
 export type Category = 'ai' | 'fintech' | 'other'
-export type JobStatus = 'new' | 'seen' | 'applied' | 'dismissed'
+export type JobStatus = 'new' | 'seen' | 'applied' | 'dismissed' | 'closed'
 
-export const JOB_STATUSES: JobStatus[] = ['new', 'seen', 'applied', 'dismissed']
+export const JOB_STATUSES: JobStatus[] = ['new', 'seen', 'applied', 'dismissed', 'closed']
 
 export interface Company {
   name: string
@@ -17,6 +17,11 @@ export interface StoredJob {
   title: string
   url: string
   location: string | null
+  salary_min: number | null
+  salary_max: number | null
+  salary_currency: string | null
+  workplace: 'Onsite' | 'Hybrid' | 'Remote' | null
+  workplace_detail: string | null
   similarity: number | null
   reason: string | null
   status: JobStatus
@@ -26,9 +31,30 @@ export interface StoredJob {
 export interface SearchResponse {
   companies_searched: number
   companies_failed: string[]
+  failure_reasons: Record<string, string>
   total_jobs_scraped: number
   total_jobs_after_filter: number
   top_k: number
+}
+
+// "$190k–$235k" (USD) or "EUR 90k–120k"
+export function formatSalary(job: Pick<StoredJob, 'salary_min' | 'salary_max' | 'salary_currency'>): string | null {
+  if (job.salary_min == null) return null
+  const k = (n: number) => `${Math.round(n / 1000)}k`
+  const prefix = !job.salary_currency || job.salary_currency === 'USD' ? '$' : `${job.salary_currency} `
+  const max = job.salary_max ?? job.salary_min
+  return max !== job.salary_min ? `${prefix}${k(job.salary_min)}–${k(max)}` : `${prefix}${k(job.salary_min)}`
+}
+
+// Which job board the backend reads a company's jobs from (mirrors backend job_scraper._detect_board).
+export function describeBoard(url: string): { label: string; supported: boolean } {
+  const gh = url.match(/greenhouse\.io\/(?:embed\/job_board\?for=)?([\w-]+)/)
+  if (gh) return { label: `Greenhouse · ${gh[1]}`, supported: true }
+  const lever = url.match(/jobs\.lever\.co\/([\w-]+)/)
+  if (lever) return { label: `Lever · ${lever[1]}`, supported: true }
+  if (url.includes('jobs.apple.com')) return { label: 'Apple Jobs', supported: true }
+  const host = URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
+  return { label: host, supported: false }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -47,10 +73,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function listCompanies(): Promise<Company[]> {
-  const data = await request<Record<string, { url: string; category: Category }>>('/companies')
+  const data = await request<Record<string, Omit<Company, 'name'>>>('/companies')
   return Object.entries(data)
     .map(([name, meta]) => ({ name, ...meta }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// {company: host its job links point to}; null when unknown. Looks up each board, so it's slower than listCompanies.
+export function getCareersSites(): Promise<Record<string, string | null>> {
+  return request<Record<string, string | null>>('/companies/careers-sites')
 }
 
 export function listJobs(company: string, status?: JobStatus): Promise<StoredJob[]> {
@@ -124,4 +155,41 @@ export async function streamAgentChat(
 
 export async function deleteAgentSession(sessionId: string): Promise<void> {
   await fetch(`/api/agent/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
+}
+
+// --- Search criteria ---
+
+export type Workplace = 'Onsite' | 'Hybrid' | 'Remote'
+export const WORKPLACES: Workplace[] = ['Onsite', 'Hybrid', 'Remote']
+
+export interface SearchCriteria {
+  regions: string[]
+  include_unknown_location: boolean
+  min_level: 'any' | 'senior' | 'staff' | 'principal'
+  include_unleveled: boolean
+  workplaces: Workplace[]
+  include_unknown_workplace: boolean
+  min_salary: number | null
+  include_unknown_salary: boolean
+  role_keywords: string[]
+  exclude_keywords: string[]
+}
+
+export interface CriteriaOptions {
+  criteria: SearchCriteria
+  defaults: SearchCriteria
+  regions: { id: string; label: string }[]
+  levels: { id: SearchCriteria['min_level']; label: string }[]
+}
+
+export function getCriteria(): Promise<CriteriaOptions> {
+  return request<CriteriaOptions>('/criteria')
+}
+
+export function saveCriteria(criteria: SearchCriteria): Promise<SearchCriteria> {
+  return request<SearchCriteria>('/criteria', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(criteria),
+  })
 }

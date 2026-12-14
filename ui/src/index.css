@@ -395,3 +395,73 @@ tr.dim {
     display: none;
   }
 }
+
+.nowrap {
+  white-space: nowrap;
+}
+.badge.workplace-remote {
+  background: rgba(46, 125, 50, 0.14);
+  color: #2e7d32;
+}
+.badge.workplace-onsite {
+  background: rgba(198, 40, 40, 0.12);
+  color: var(--error);
+}
+@media (prefers-color-scheme: dark) {
+  .badge.workplace-remote {
+    color: #81c784;
+  }
+}
+
+/* Search criteria */
+
+.criteria-intro {
+  margin: -8px 0 16px;
+  font-size: 13px;
+}
+.criteria {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.criteria fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.criteria legend {
+  font-weight: 600;
+  color: var(--text-h);
+  padding: 0 6px;
+}
+.criteria .hint {
+  margin: 0;
+  font-size: 13px;
+}
+.criteria .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.criteria input[type='number'],
+.criteria textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.criteria textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  font-size: 13px;
+  resize: vertical;
+}
