@@ -88,7 +88,7 @@
     "category": "other"
   },
   "nvidia": {
-    "url": "https://boards.greenhouse.io/nvidia",
+    "url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
     "category": "other"
   },
   "netflix": {
@@ -125,6 +125,34 @@
   },
   "oracle": {
     "url": "https://careers.oracle.com/en/sites/jobsearch",
+    "category": "other"
+  },
+  "decagon": {
+    "url": "https://jobs.ashbyhq.com/decagon",
+    "category": "ai"
+  },
+  "hugging face": {
+    "url": "https://apply.workable.com/huggingface/",
+    "category": "ai"
+  },
+  "sierra": {
+    "url": "https://jobs.ashbyhq.com/sierra",
+    "category": "ai"
+  },
+  "serval": {
+    "url": "https://jobs.ashbyhq.com/serval",
+    "category": "ai"
+  },
+  "linkedin": {
+    "url": "https://careers.linkedin.com/",
+    "category": "other"
+  },
+  "salesforce": {
+    "url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+    "category": "other"
+  },
+  "roblox": {
+    "url": "https://boards.greenhouse.io/roblox",
     "category": "other"
   }
 }

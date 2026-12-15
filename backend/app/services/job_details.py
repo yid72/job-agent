@@ -28,6 +28,8 @@ class Workplace:
 
 _AMOUNT = r"(\d{2,3}(?:,\d{3})+(?:\.\d+)?|\d{2,3}(?:\.\d+)?\s?[kK])"
 _RANGE_RE = re.compile(r"\$\s?" + _AMOUNT + r"\s*(?:USD)?\s*(?:-|–|—|to)\s*\$?\s?" + _AMOUNT)
+# "187,500 USD – 364,000 USD" (no dollar sign, e.g. Nvidia)
+_USD_RANGE_RE = re.compile(_AMOUNT + r"\s*USD\s*(?:-|–|—|to)\s*" + _AMOUNT + r"\s*USD")
 
 
 def _amount(s: str) -> int:
@@ -38,7 +40,7 @@ def _amount(s: str) -> int:
 def salary_from_text(text: str) -> Salary | None:
     """Find a '$190,000 - $235,000' style annual range. Ignores hourly-looking numbers."""
     lows, highs = [], []
-    for m in _RANGE_RE.finditer(text):
+    for m in [*_RANGE_RE.finditer(text), *_USD_RANGE_RE.finditer(text)]:
         lo, hi = _amount(m.group(1)), _amount(m.group(2))
         if 20_000 <= lo <= hi <= 2_000_000:
             lows.append(lo)

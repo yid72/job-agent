@@ -39,7 +39,7 @@ def title_level(title: str) -> int | None:
         return 2
     if re.search(r"\b(?:senior|sr|lead)\b", t):
         return 1
-    if re.search(r"\b(?:junior|jr|associate|entry|new grad|graduate|intern|internship)\b", t):
+    if re.search(r"\b(?:junior|jr|associate|entry|new grad|graduate|early career|intern|internship)\b", t):
         return -1
     return None
 
@@ -105,6 +105,12 @@ class _Matcher:
             and self.workplace(job.workplace)
             and self.salary(job)
         )
+
+
+def title_matcher(criteria: SearchCriteria):
+    """Title-only check (target role, excluded words, level), for boards where details cost a request."""
+    m = _Matcher(criteria)
+    return lambda title: m.role(title) and m.level(title)
 
 
 def filter_jobs(

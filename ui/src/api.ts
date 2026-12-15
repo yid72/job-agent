@@ -58,6 +58,10 @@ export function describeBoard(url: string): { label: string; supported: boolean 
   if (url.includes('jobs.apple.com')) return { label: 'Apple Jobs', supported: true }
   if (url.includes('careers.oracle.com')) return { label: 'Oracle Careers', supported: true }
   if (/jobs\.netflix\.com|explore\.jobs\.netflix\.net/.test(url)) return { label: 'Netflix Careers', supported: true }
+  const workable = url.match(/apply\.workable\.com\/([\w-]+)/)
+  if (workable) return { label: `Workable · ${workable[1]}`, supported: true }
+  const workday = url.match(/([\w-]+)\.wd\d+\.myworkdayjobs\.com/)
+  if (workday) return { label: `Workday · ${workday[1]}`, supported: true }
   const host = URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
   return { label: host, supported: false }
 }

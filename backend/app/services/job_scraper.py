@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 
 from app.schemas import JobPosting
 from app.services.criteria import load_criteria
+from app.services.job_filter import title_matcher
 from app.services.job_details import (
     Salary,
     greenhouse_workplace_hint,
@@ -35,6 +36,10 @@ def _detect_board(url: str) -> tuple[str, str] | None:
         return "oracle", "oracle"
     if "jobs.netflix.com" in url or "explore.jobs.netflix.net" in url:
         return "netflix", "netflix"
+    if m := re.search(r"apply\.workable\.com/([\w-]+)", url):
+        return "workable", m.group(1)
+    if "myworkdayjobs.com" in url:
+        return "workday", url
     return None
 
 
@@ -218,6 +223,106 @@ async def _fetch_netflix(client: httpx.AsyncClient) -> list[JobPosting]:
     return list(jobs.values())
 
 
+_WORKABLE_WORKPLACE = {"remote": "Remote", "hybrid": "Hybrid", "on_site": "Onsite", "onsite": "Onsite"}
+
+
+async def _fetch_workable(client: httpx.AsyncClient, slug: str) -> list[JobPosting]:
+    api = f"https://apply.workable.com/api/v3/accounts/{slug}/jobs"
+    body: dict = {"query": "", "location": [], "department": [], "worktype": [], "remote": []}
+    results: list[dict] = []
+    for _ in range(20):  # 10 per page; follow the paging token
+        resp = await client.post(api, json=body)
+        resp.raise_for_status()
+        data = resp.json()
+        results += data.get("results") or []
+        if not data.get("nextPage"):
+            break
+        body["token"] = data["nextPage"]
+    jobs = []
+    for j in results:
+        places = []
+        for loc in [j.get("location") or {}, *(j.get("locations") or [])]:
+            place = ", ".join(p for p in (loc.get("city"), loc.get("region"), loc.get("country")) if p)
+            if place and place not in places:
+                places.append(place)
+        if j.get("remote"):
+            country = (j.get("location") or {}).get("country") or ""
+            places.insert(0, f"Remote, {country}".rstrip(", "))
+        location = "; ".join(places) or None
+        url = f"https://apply.workable.com/{slug}/j/{j['shortcode']}/"
+        workplace = workplace_from("", location, _WORKABLE_WORKPLACE.get(j.get("workplace") or ""))
+        jobs.append(_posting(j["title"], url, location, "", None, workplace, j.get("published")))
+    return jobs
+
+
+# Workday career sites (e.g. Salesforce) expose a JSON search API behind the page.
+WORKDAY_QUERY = "software engineer"
+WORKDAY_PAGE, WORKDAY_MAX_RESULTS, WORKDAY_CONCURRENCY = 20, 400, 4
+
+
+def _workday_us_facet(facets: list[dict]) -> tuple[str, str] | None:
+    """(facetParameter, value id) for the United States, if the site offers a country filter."""
+    stack = list(facets)
+    while stack:
+        f = stack.pop()
+        for v in f.get("values") or []:
+            if "facetParameter" in v:  # nested group
+                stack.append(v)
+            elif v.get("descriptor") in ("United States of America", "United States", "USA"):
+                return f["facetParameter"], v["id"]
+    return None
+
+
+async def _fetch_workday(client: httpx.AsyncClient, board_url: str) -> list[JobPosting]:
+    m = re.match(r"https?://([\w-]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([\w-]+)", board_url)
+    if not m:
+        raise UnsupportedJobSite(f"Unrecognized Workday URL: {board_url}")
+    tenant, wd, site = m.groups()
+    host = f"https://{tenant}.{wd}.myworkdayjobs.com"
+    api = f"{host}/wday/cxs/{tenant}/{site}"
+
+    async def search(offset: int, facets: dict) -> dict:
+        body = {"appliedFacets": facets, "limit": WORKDAY_PAGE, "offset": offset, "searchText": WORKDAY_QUERY}
+        resp = await client.post(f"{api}/jobs", json=body)
+        resp.raise_for_status()
+        return resp.json()
+
+    first = await search(0, {})
+    us = _workday_us_facet(first.get("facets") or [])
+    facets = {us[0]: [us[1]]} if us else {}
+    if facets:
+        first = await search(0, facets)
+    total = min(int(first.get("total") or 0), WORKDAY_MAX_RESULTS)
+    pages = [first] + list(await asyncio.gather(*(search(o, facets) for o in range(WORKDAY_PAGE, total, WORKDAY_PAGE))))
+    listed = [p for page in pages for p in page.get("jobPostings") or [] if p.get("externalPath")]
+
+    # The list has no locations or details, so only fetch details for titles that can pass the filters.
+    matcher = title_matcher(load_criteria())
+    listed = [p for p in listed if matcher(p.get("title", ""))]
+    sem = asyncio.Semaphore(WORKDAY_CONCURRENCY)
+
+    async def detail(path: str) -> dict | None:
+        async with sem:
+            resp = await client.get(api + path)
+            if resp.status_code != 200:
+                return None
+            return resp.json().get("jobPostingInfo")
+
+    jobs: dict[str, JobPosting] = {}
+    for info in await asyncio.gather(*(detail(p["externalPath"]) for p in listed)):
+        if not info:
+            continue
+        url = info.get("externalUrl") or f"{host}/{site}{info.get('externalPath', '')}"
+        if url in jobs:
+            continue
+        places = [info.get("location"), *(info.get("additionalLocations") or [])]
+        location = "; ".join(p for p in places if p) or None
+        desc = _html_to_text(info.get("jobDescription") or "")
+        workplace = workplace_from(desc, location, info.get("remoteType"))
+        jobs[url] = _posting(info["title"], url, location, desc, salary_from_text(desc), workplace, info.get("startDate"))
+    return list(jobs.values())
+
+
 class UnsupportedJobSite(Exception):
     """The page has no job postings we can read (e.g. jobs are rendered by JavaScript)."""
 
@@ -323,4 +428,8 @@ async def fetch_jobs(job_site_url: str) -> list[JobPosting]:
                 return await _fetch_oracle(client)
             if board_type == "netflix":
                 return await _fetch_netflix(client)
+            if board_type == "workable":
+                return await _fetch_workable(client, slug)
+            if board_type == "workday":
+                return await _fetch_workday(client, slug)
         return await _fetch_generic(client, job_site_url)

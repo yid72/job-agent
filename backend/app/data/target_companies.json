@@ -134,7 +134,7 @@
     },
     {
       "name": "NVIDIA",
-      "job_site_url": "https://boards.greenhouse.io/nvidia",
+      "job_site_url": "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite",
       "location_hint": "bay_area",
       "category": "other"
     },
@@ -188,6 +188,41 @@
     {
       "name": "Oracle",
       "job_site_url": "https://careers.oracle.com/en/sites/jobsearch",
+      "category": "other"
+    },
+    {
+      "name": "Decagon",
+      "job_site_url": "https://jobs.ashbyhq.com/decagon",
+      "category": "ai"
+    },
+    {
+      "name": "Hugging Face",
+      "job_site_url": "https://apply.workable.com/huggingface/",
+      "category": "ai"
+    },
+    {
+      "name": "Sierra",
+      "job_site_url": "https://jobs.ashbyhq.com/sierra",
+      "category": "ai"
+    },
+    {
+      "name": "Serval",
+      "job_site_url": "https://jobs.ashbyhq.com/serval",
+      "category": "ai"
+    },
+    {
+      "name": "LinkedIn",
+      "job_site_url": "https://careers.linkedin.com/",
+      "category": "other"
+    },
+    {
+      "name": "Salesforce",
+      "job_site_url": "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "category": "other"
+    },
+    {
+      "name": "Roblox",
+      "job_site_url": "https://boards.greenhouse.io/roblox",
       "category": "other"
     }
   ]
