@@ -188,6 +188,16 @@ class JobStore:
             row = conn.execute("SELECT * FROM searches WHERE company = ?", (company.lower(),)).fetchone()
             return dict(row) if row else None
 
+    def rename_company(self, old: str, new: str) -> None:
+        """Move a company's saved jobs and search history to its new name."""
+        old, new = old.lower(), new.lower()
+        if old == new:
+            return
+        with self._conn() as conn:
+            conn.execute("UPDATE jobs SET company = ? WHERE company = ?", (new, old))
+            conn.execute("DELETE FROM searches WHERE company = ?", (new,))
+            conn.execute("UPDATE searches SET company = ? WHERE company = ?", (new, old))
+
     def update_status(self, job_id: str, status: str) -> bool:
         with self._conn() as conn:
             cur = conn.execute(

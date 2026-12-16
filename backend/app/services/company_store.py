@@ -50,6 +50,25 @@ def add(name: str, job_site_url: str, category: str = "other") -> None:
     _save(companies)
 
 
+def update(name: str, new_name: str | None = None, job_site_url: str | None = None,
+           category: str | None = None) -> str | None:
+    """Change a company's name, URL or category. Returns its (possibly new) key, or None if not found."""
+    companies = _load()
+    key = name.lower()
+    if key not in companies:
+        return None
+    entry = dict(companies[key])
+    if job_site_url is not None:
+        entry["url"] = job_site_url
+    if category is not None:
+        entry["category"] = category
+    new_key = new_name.lower() if new_name else key
+    # Rebuild to keep the company in its current position when renamed.
+    companies = {(new_key if k == key else k): (entry if k == key else v) for k, v in companies.items()}
+    _save(companies)
+    return new_key
+
+
 def remove(name: str) -> bool:
     companies = _load()
     key = name.lower()

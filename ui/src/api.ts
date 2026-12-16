@@ -96,6 +96,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       const body = await res.json()
       if (typeof body.detail === 'string') detail = body.detail
+      // FastAPI validation errors: [{msg: "Value error, ..."}]
+      else if (Array.isArray(body.detail))
+        detail = body.detail.map((d: { msg?: string }) => (d.msg ?? '').replace(/^Value error, /, '')).join('; ')
     } catch {
       // non-JSON error body; keep statusText
     }
@@ -109,6 +112,32 @@ export async function listCompanies(): Promise<Company[]> {
   return Object.entries(data)
     .map(([name, meta]) => ({ name, ...meta }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' }
+
+export function addCompany(name: string, url: string, category: Category): Promise<unknown> {
+  return request(`/companies?category=${category}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name, job_site_url: url }),
+  })
+}
+
+// Omitted fields stay unchanged. Renaming moves the company's saved jobs to the new name.
+export function updateCompany(
+  name: string,
+  changes: { name?: string; url?: string; category?: Category },
+): Promise<Company> {
+  return request(`/companies/${encodeURIComponent(name)}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name: changes.name, job_site_url: changes.url, category: changes.category }),
+  })
+}
+
+export function deleteCompany(name: string): Promise<unknown> {
+  return request(`/companies/${encodeURIComponent(name)}`, { method: 'DELETE' })
 }
 
 // {company: host its job links point to}; null when unknown. Looks up each board, so it's slower than listCompanies.

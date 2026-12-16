@@ -224,6 +224,16 @@
       "name": "Roblox",
       "job_site_url": "https://boards.greenhouse.io/roblox",
       "category": "other"
+    },
+    {
+      "name": "CoreWeave",
+      "job_site_url": "https://boards.greenhouse.io/coreweave",
+      "category": "ai"
+    },
+    {
+      "name": "Crusoe",
+      "job_site_url": "https://jobs.ashbyhq.com/crusoe",
+      "category": "ai"
     }
   ]
 }

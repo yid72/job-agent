@@ -489,3 +489,74 @@ tr.dim {
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+/* Companies: filter, add/edit form, row actions */
+
+.column-filter,
+.company-form input {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.column-filter {
+  display: block;
+  width: 100%;
+  min-width: 140px;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: normal;
+}
+.company-form {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+td .company-form {
+  margin: 4px 0;
+}
+.company-form h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0 0 10px;
+}
+.company-form-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.company-form-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.company-form-fields .grow {
+  flex: 1;
+  min-width: 260px;
+}
+.company-form .hint {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.row-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.row-actions button {
+  padding: 3px 10px;
+  font-size: 13px;
+  margin-left: 6px;
+}
+button.danger {
+  color: var(--error);
+}
+button.danger:hover {
+  border-color: var(--error);
+}

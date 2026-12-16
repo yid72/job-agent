@@ -9,6 +9,7 @@ from app.agent.runner import AgentService
 from app.config import settings
 from app.schemas import (
     Company,
+    CompanyUpdate,
     JobStatusUpdate,
     MatchResponse,
     SearchResponse,
@@ -106,17 +107,39 @@ def add_company(
     body: Company,
     category: str = Query("other", description="ai | fintech | other"),
 ) -> dict:
-    if category not in VALID_CATEGORIES:
-        raise HTTPException(400, f"Invalid category. Choose from: {', '.join(VALID_CATEGORIES)}")
+    _check_category(category)
+    if company_store.get_url(body.name) is not None:
+        raise HTTPException(409, f"Company '{body.name}' already exists.")
     company_store.add(body.name, body.job_site_url, category)
     return {"added": body.name.lower(), "category": category}
 
 
+@app.patch("/companies/{name}")
+def update_company(name: str, body: CompanyUpdate) -> dict:
+    """Rename a company or change its job site URL or category. Saved jobs follow a rename."""
+    if company_store.get_url(name) is None:
+        raise HTTPException(404, f"Company '{name}' not found.")
+    if body.category is not None:
+        _check_category(body.category)
+    if body.name and body.name.lower() != name.lower() and company_store.get_url(body.name) is not None:
+        raise HTTPException(409, f"Company '{body.name}' already exists.")
+    key = company_store.update(name, body.name, body.job_site_url, body.category)
+    if key != name.lower():
+        store.rename_company(name, key)
+    return {"name": key, **company_store.list_all_with_meta()[key]}
+
+
 @app.delete("/companies/{name}")
 def delete_company(name: str) -> dict:
+    """Remove a company from the list. Its saved jobs stay in the database."""
     if not company_store.remove(name):
         raise HTTPException(404, f"Company '{name}' not found.")
     return {"removed": name.lower()}
+
+
+def _check_category(category: str) -> None:
+    if category not in VALID_CATEGORIES:
+        raise HTTPException(400, f"Invalid category. Choose from: {', '.join(sorted(VALID_CATEGORIES))}")
 
 
 @app.post("/companies/load-defaults", status_code=201)

@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, Field, field_validator
 
 
 class JobPosting(BaseModel):
@@ -28,8 +30,48 @@ class MatchResponse(BaseModel):
 
 
 class Company(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     job_site_url: str
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name can't be blank.")
+        return v
+
+    @field_validator("job_site_url")
+    @classmethod
+    def _check_url(cls, v: str) -> str:
+        return check_job_site_url(v)
+
+
+class CompanyUpdate(BaseModel):
+    """Fields to change; omitted fields stay as they are."""
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    job_site_url: str | None = None
+    category: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Name can't be blank.")
+        return v.strip() if v else v
+
+    @field_validator("job_site_url")
+    @classmethod
+    def _check_url(cls, v: str | None) -> str | None:
+        return check_job_site_url(v) if v is not None else v
+
+
+def check_job_site_url(v: str) -> str:
+    v = v.strip()
+    parsed = urlparse(v)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError("Job site URL must be a full http(s) URL, e.g. https://boards.greenhouse.io/acme")
+    return v
 
 
 # --- search ---

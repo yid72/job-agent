@@ -154,5 +154,13 @@
   "roblox": {
     "url": "https://boards.greenhouse.io/roblox",
     "category": "other"
+  },
+  "coreweave": {
+    "url": "https://boards.greenhouse.io/coreweave",
+    "category": "ai"
+  },
+  "crusoe": {
+    "url": "https://jobs.ashbyhq.com/crusoe",
+    "category": "ai"
   }
 }

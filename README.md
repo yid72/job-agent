@@ -19,7 +19,7 @@ It also has an **agent mode** (the Agent page in the UI, `POST /agent/chat` in t
 
 ![Agent](docs/screenshots/agent.png)
 
-**Companies**: target companies and where their job postings come from.
+**Companies**: target companies and where their job postings come from; filter by name or category, and add, edit or delete companies.
 
 ![Companies](docs/screenshots/companies.png)
 
